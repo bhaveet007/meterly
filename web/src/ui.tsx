@@ -11,19 +11,22 @@ import type { Loaded } from './client.ts';
 export type View<F extends (...a: any[]) => unknown> = Wire<ReturnType<F>>;
 
 // ── Routing ──
+/** Set when the site is served from a subfolder; empty at the root of a domain. */
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const here = () => location.pathname.slice(base.length);
 const pathSubs = new Set<() => void>();
 window.addEventListener('popstate', () => pathSubs.forEach((f) => f()));
 export const usePath = (): string =>
-  useSyncExternalStore((f) => (pathSubs.add(f), () => pathSubs.delete(f)), () => location.pathname);
+  useSyncExternalStore((f) => (pathSubs.add(f), () => pathSubs.delete(f)), here);
 export function go(to: string, replace = false): void {
-  if (to !== location.pathname) history[replace ? 'replaceState' : 'pushState'](null, '', to);
+  if (to !== here()) history[replace ? 'replaceState' : 'pushState'](null, '', base + to);
   pathSubs.forEach((f) => f());
   scrollTo(0, 0);
 }
 export function A({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTMLAnchorElement>) {
   return (
     <a
-      href={to}
+      href={base + to}
       {...rest}
       onClick={(e) => {
         rest.onClick?.(e);
