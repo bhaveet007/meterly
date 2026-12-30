@@ -1,5 +1,7 @@
 # Meterly
 
+**[Open the live demo](https://bhaveet007.github.io/meterly/)**. It runs in your browser, with sample data and no sign-up.
+
 Usage-based billing for software and AI companies: metering, pricing, invoices and collections. Every line on every bill traces back to the usage events behind it.
 
 All companies, people and amounts in it are fictional sample data. The payment processor is a simulator; there is no card form and no real money.
