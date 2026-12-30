@@ -2,8 +2,9 @@
 import { RETRY_DAYS, amountDue, sealOf, sum } from './engine.ts';
 import type { DraftLine, Engine } from './engine.ts';
 import { explainEvents } from './explain.ts';
-import { convert, dec, formatMinor, mulInt, percentOf, toMinor } from './money.ts';
+import { convert, dec, decText, formatMinor, mulInt, percentOf, toMinor } from './money.ts';
 import type { Currency, RoundingMode } from './money.ts';
+import { region } from './region.ts';
 import { checkComponents, isUsage } from './pricing.ts';
 import type { Component } from './pricing.ts';
 import { DAY, addMonths, utc } from './time.ts';
@@ -11,14 +12,17 @@ import { ACCOUNTS } from './types.ts';
 import type { Account, Customer, Invoice, Period, Subscription } from './types.ts';
 
 /** Fixed sample rates, one unit of the currency in US dollars. Used for reporting only, never for billing. */
-const USD_RATE: Record<Currency, string> = { USD: '1', EUR: '1.08', GBP: '1.27', JPY: '0.0067', INR: '0.0119', KWD: '3.26' };
-const FROM_USD: Partial<Record<Currency, string>> = { USD: '1', INR: '84.0336' };
+const RATES: Partial<Record<Currency, string>> = { USD: '1', EUR: '1.08', GBP: '1.27', JPY: '0.0067', INR: '0.0119', KWD: '3.26' };
+/** Any other currency only appears as the visitor's own, at the size its sample prices were written in. */
+const usdRate = (c: Currency): string => RATES[c] ?? decText(dec((1 / region.scale).toFixed(9)));
+/** Units of a currency for one dollar, to nine significant figures. */
+const fromUsd = (c: Currency): string => (c === 'INR' ? '84.0336' : decText(dec((1 / Number(usdRate(c))).toFixed(6))));
 export function toReporting(e: Engine, minor: bigint, currency: Currency): bigint {
   const to = e.tenant.reportingCurrency;
   if (to === currency) return minor;
   // Go through a fine-grained dollar amount so small currencies keep their value.
-  const usd = convert(minor * 1_000_000n, currency, 'USD', USD_RATE[currency]);
-  return (convert(usd, 'USD', to, FROM_USD[to] ?? '1') + 500_000n) / 1_000_000n;
+  const usd = convert(minor * 1_000_000n, currency, 'USD', usdRate(currency));
+  return (convert(usd, 'USD', to, fromUsd(to)) + 500_000n) / 1_000_000n;
 }
 
 const net = (lines: { amount: bigint }[]): bigint => sum(lines.map((l) => l.amount));
@@ -395,7 +399,7 @@ export function financeView(e: Engine) {
   });
   return {
     currency: e.tenant.reportingCurrency, months, billed, checks: reconcile(e),
-    rates: Object.fromEntries([...trial.keys()].map((c) => [c, USD_RATE[c]])),
+    rates: Object.fromEntries([...trial.keys()].map((c) => [c, usdRate(c)])),
     trial: [...trial].map(([currency, t]) => ({
       currency,
       rows: (Object.keys(ACCOUNTS) as Account[]).filter((a) => t.has(a)).map((a) => ({ account: ACCOUNTS[a], amount: t.get(a)! })),

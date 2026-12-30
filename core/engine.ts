@@ -3,6 +3,7 @@
  * runs a command, and persists the rows the command changed. It never reads a
  * real clock, network or random source, so the same inputs give the same books.
  */
+import { region } from './region.ts';
 import { sha256Hex, signPayload, checkSignature } from './hash.ts';
 import { ONE, decText, dec, formatMinor, formatQty, minorToDec, mulInt, percentOf, toMinor } from './money.ts';
 import type { Currency, Ratio } from './money.ts';
@@ -543,7 +544,10 @@ export class Engine {
   }
   grantPromo(customerId: string, amount: bigint, months: number): void {
     const cust = this.customers.must(customerId);
-    if (amount <= 0n || amount > 10_000_000n) fail(422, 'bad_amount', 'Enter an amount above zero.');
+    if (amount <= 0n) fail(422, 'bad_amount', 'Enter an amount above zero.');
+    // The cap is the same size of gift in every currency.
+    const cap = 10_000_000n * (cust.currency === region.currency ? BigInt(region.scale) : 1n);
+    if (amount > cap) fail(422, 'bad_amount', `Goodwill credit can be up to ${formatMinor(cap, cust.currency)}.`);
     if (!Number.isInteger(months) || months < 1 || months > 12) fail(422, 'bad_months', 'Credits can last 1 to 12 months.');
     const sub = this.activeSub(customerId);
     let expiresAt = this.now;

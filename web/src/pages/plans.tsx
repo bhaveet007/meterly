@@ -1,3 +1,4 @@
+import { region } from '../../../core/region.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENCIES, dec, decText, divRound, formatQty, mulInt } from '../../../core/money.ts';
 import type { Currency, RoundingMode } from '../../../core/money.ts';
@@ -194,7 +195,7 @@ function Curve({ published, draft, preview, currency, unit }: { published: Usage
   if (!after) return null;
   const sym = CURRENCIES[currency].symbol;
   const digits = CURRENCIES[currency].digits;
-  const show = (v: number): string => sym + v.toLocaleString('en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const show = (v: number): string => sym + v.toLocaleString(region.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return (
     <>
       <p className="legend"><span className="key accent">Your draft</span>{before && <span className="key ink">Published</span>}<span className="key dots">Sample customers</span></p>

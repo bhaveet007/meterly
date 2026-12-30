@@ -480,3 +480,6 @@ progress { width: 15rem; accent-color: var(--accent); }
   .wide-only { display: table-cell; }
   tr, .credit-note, .totals { break-inside: avoid; }
 }
+
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin-top: 0.75rem; }
+.where select { min-width: 0; }

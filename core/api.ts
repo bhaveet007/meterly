@@ -11,6 +11,7 @@ import { CURRENCIES, ROUNDING_MODES, dec, formatMinor, toMinor } from './money.t
 import type { Currency, RoundingMode } from './money.ts';
 import { PlanError, checkComponents } from './pricing.ts';
 import * as R from './reports.ts';
+import { region } from './region.ts';
 import { PORTAL_CUSTOMER, TENANTS } from './seed.ts';
 import type { TenantId } from './seed.ts';
 import type { Change } from './store.ts';
@@ -24,7 +25,7 @@ export interface Session {
   customerId: string | null;
 }
 /** Support agents can credit up to this much of an invoice, in its own currency's major units. */
-export const SUPPORT_CREDIT_LIMIT: Record<Currency, string> = { USD: '100', EUR: '100', GBP: '80', JPY: '15000', INR: '8000', KWD: '30' };
+export const SUPPORT_CREDIT_LIMIT: Partial<Record<Currency, string>> = { [region.currency]: String(100 * region.scale), USD: '100', EUR: '100', GBP: '80', JPY: '15000', INR: '8000', KWD: '30' };
 const METHODS: TestMethod[] = ['always_succeeds', 'insufficient_funds', 'fails_twice', 'expired'];
 
 export function createToken(secret: string, s: Session, expiresAt: number): string {
@@ -179,7 +180,7 @@ post('invoices/:id/credit-notes', STAFF, (c) => {
   const { currency } = c.e.invoices.must(id);
   const amount = money(c.b['amount'], currency);
   if (c.s.role === 'support') {
-    const limit = toMinor(dec(SUPPORT_CREDIT_LIMIT[currency]), currency, 'down');
+    const limit = toMinor(dec(SUPPORT_CREDIT_LIMIT[currency] ?? '0'), currency, 'down');
     // The limit covers the invoice, not the note, so it cannot be passed in small steps.
     if (amount + c.e.creditedNet(id) > limit)
       fail(403, 'over_limit', `Support can credit up to ${formatMinor(limit, currency)} per invoice. Ask a finance admin for more.`);

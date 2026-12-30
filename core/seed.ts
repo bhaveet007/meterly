@@ -1,7 +1,9 @@
 /** Fictional sample books. Built by running the real engine month by month, not by writing rows. */
 import { Engine } from './engine.ts';
+import { region } from './region.ts';
 import type { Component } from './pricing.ts';
 import { DAY, HOUR, utc } from './time.ts';
+import { dec, decText, mulInt } from './money.ts';
 import type { Currency } from './money.ts';
 import type { Aggregation, Customer, TestMethod } from './types.ts';
 
@@ -16,6 +18,17 @@ export const TENANTS = [
 export type TenantId = (typeof TENANTS)[number]['id'];
 /** The sample customer that the Customer role signs in as. */
 export const PORTAL_CUSTOMER: Record<TenantId, string> = { halden: 'atelier-nord', orrery: 'kaveri-foods' };
+
+/** Halden sells at home, so its plans, customers and books follow the visitor's country. */
+export const HOME = region.currency as Currency;
+const local = region.code !== 'US';
+/** European customers pay in euros, unless the visitor's own country gives the shop a better choice. */
+const SECOND: Currency = local ? HOME : 'EUR';
+const TAX: Record<string, [string, string]> = { IN: ['GST', '18'], AU: ['GST', '10'], NZ: ['GST', '15'], SG: ['GST', '9'], AE: ['VAT', '5'], GB: ['VAT', '20'], DE: ['VAT', '19'] };
+export const price = (n: string): string => decText(mulInt(dec(n), BigInt(region.scale)));
+export const cents = (minor: bigint): bigint => (minor * BigInt(region.scale) * 10n ** BigInt(region.digits)) / 100n;
+const priced = (components: Component[]): Component[] =>
+  JSON.parse(JSON.stringify(components, (k, v: unknown) => (typeof v === 'string' && ['amount', 'unit', 'price', 'bonus'].includes(k) ? price(v) : v))) as Component[];
 
 const START = utc(2026, 7, 1);
 const NOW = utc(2026, 12, 17, 10);
@@ -95,16 +108,16 @@ export const MINATO: Component[] = [
 ];
 
 export function seedHalden(secrets: Secrets, onProgress?: (share: number) => void): Engine {
-  const e = base('halden', 'HAL', 'USD', START, secrets);
+  const e = base('halden', 'HAL', HOME, START, secrets);
   const id: Record<string, string> = {};
   e.run(() => {
     meter(e, 'tokens', 'Tokens', 'tokens', 'sum');
     meter(e, 'requests', 'API requests', 'requests', 'sum');
     meter(e, 'storage', 'Peak storage', 'GB', 'max');
     meter(e, 'users', 'Active users', 'users', 'unique');
-    id['build'] = e.createPlan('Build', 'Pay for what you call', 'USD', BUILD).id;
-    id['scale'] = e.createPlan('Scale', 'Volume prices with a commitment', 'USD', SCALE).id;
-    id['studio'] = e.createPlan('Studio', 'Prepaid credits', 'EUR', STUDIO).id;
+    id['build'] = e.createPlan('Build', 'Pay for what you call', HOME, priced(BUILD)).id;
+    id['scale'] = e.createPlan('Scale', 'Volume prices with a commitment', HOME, priced(SCALE)).id;
+    id['studio'] = e.createPlan('Studio', 'Prepaid credits', SECOND, local ? priced(STUDIO) : STUDIO).id;
     id['minato'] = e.createPlan('Minato', 'Yen pricing', 'JPY', MINATO).id;
     e.setAutopilot(true);
   });
@@ -113,19 +126,19 @@ export function seedHalden(secrets: Secrets, onProgress?: (share: number) => voi
     e.subscribe(c.id, id[plan]!, seats);
   };
   const usd = (cid: string, name: string, contact: string, address: string[], traffic: Customer['traffic'], method?: TestMethod): Who => ({
-    id: cid, name, contact, address, currency: 'USD', traffic, ...(method ? { method } : {}),
+    id: cid, name, contact, address: local ? [address[0]!, `Sample City, ${region.name}`] : address, currency: HOME, traffic, ...(method ? { method } : {}),
   });
   const script: [number, () => void][] = [
     [utc(2026, 7, 1), join(usd('larkfield', 'Larkfield Robotics', 'Accounts payable', ['41 Foundry Row', 'Sample City, CO'], [{ meter: 'tokens', daily: '9400000' }, { meter: 'requests', daily: '22000' }]), 'build')],
     [utc(2026, 7, 1), join(usd('osprey', 'Osprey Legal', 'Finance team', ['9 Chancery Walk', 'Sample City, NY'], [{ meter: 'tokens', daily: '26400000' }, { meter: 'storage', daily: '340' }]), 'scale', 24)],
     [utc(2026, 7, 6), join(usd('saltmarsh', 'Saltmarsh Labs', 'Operations', ['Unit 3, Quay House', 'Sample City, ME'], [{ meter: 'tokens', daily: '1300000' }, { meter: 'requests', daily: '4100' }]), 'build')],
-    [utc(2026, 7, 10), join({ id: 'atelier-nord', name: 'Atelier Nord', contact: 'Comptabilité', address: ['12 rue des Exemples', 'Lille, France'], currency: 'EUR', tax: ['VAT', '20'], traffic: [{ meter: 'tokens', daily: '9800000' }, { meter: 'users', daily: '34' }] }, 'studio')],
+    [utc(2026, 7, 10), join({ id: 'atelier-nord', name: 'Atelier Nord', contact: local ? 'Accounts' : 'Comptabilité', address: local ? ['12 Example Street', `Sample City, ${region.name}`] : ['12 rue des Exemples', 'Lille, France'], currency: SECOND, tax: local ? (TAX[region.code] ?? ['Tax', '10']) : ['VAT', '20'], traffic: [{ meter: 'tokens', daily: '9800000' }, { meter: 'users', daily: '34' }] }, 'studio')],
     [utc(2026, 7, 15), join(usd('quillon', 'Quillon Games', 'Studio finance', ['200 Arcade Street', 'Sample City, WA'], [{ meter: 'tokens', daily: '17500000' }, { meter: 'requests', daily: '61000' }]), 'build')],
     [utc(2026, 8, 1), join(usd('pell-hart', 'Pell & Hart', 'Bookkeeping', ['77 Tanner Lane', 'Sample City, IL'], [{ meter: 'tokens', daily: '5200000' }, { meter: 'requests', daily: '9300' }]), 'build')],
     [utc(2026, 8, 4), join(usd('corvid', 'Corvid Courier', 'Dispatch office', ['5 Relay Yard', 'Sample City, TX'], [{ meter: 'tokens', daily: '2900000' }, { meter: 'requests', daily: '15000' }], 'expired'), 'build')],
     [utc(2026, 8, 12), join({ id: 'kitsune', name: 'Kitsune Denki', contact: '経理部', address: ['1-2-3 Mihon-cho', 'Osaka, Japan'], currency: 'JPY', tax: ['Consumption tax', '10'], traffic: [{ meter: 'tokens', daily: '6100000' }] }, 'minato', 12)],
     [utc(2026, 8, 31), join(usd('brightwater', 'Brightwater Freight', 'Accounts', ['Dock 14, Harbour Road', 'Sample City, LA'], [{ meter: 'tokens', daily: '19000000' }, { meter: 'requests', daily: '48000' }, { meter: 'storage', daily: '120' }]), 'build', 9)],
-    [utc(2026, 9, 9), join({ id: 'fennmark', name: 'Fennmark', contact: 'Økonomi', address: ['Eksempelvej 8', 'Aarhus, Denmark'], currency: 'EUR', tax: ['VAT', '25'], traffic: [{ meter: 'tokens', daily: '2600000' }, { meter: 'users', daily: '16' }] }, 'studio')],
+    [utc(2026, 9, 9), join({ id: 'fennmark', name: 'Fennmark', contact: 'Økonomi', address: ['Eksempelvej 8', 'Aarhus, Denmark'], currency: SECOND, tax: ['VAT', '25'], traffic: [{ meter: 'tokens', daily: '2600000' }, { meter: 'users', daily: '16' }] }, 'studio')],
     [utc(2026, 9, 18), join(usd('tandem', 'Tandem Health', 'Procurement', ['88 Meridian Avenue', 'Sample City, MA'], [{ meter: 'tokens', daily: '39000000' }, { meter: 'storage', daily: '910' }]), 'scale', 40)],
     [utc(2026, 10, 1, 9), () => e.setTestMethod('pell-hart', 'fails_twice')],
     [utc(2026, 10, 7, 14), () => void e.changeSeats('osprey', 31)],
@@ -137,10 +150,10 @@ export function seedHalden(secrets: Secrets, onProgress?: (share: number) => voi
     }],
     [utc(2026, 11, 9, 13), () => {
       const inv = e.invoices.by('customer', 'quillon').at(-1)!;
-      e.createCreditNote(inv.id, 2500n, 'Goodwill for the slow responses on 2 November');
+      e.createCreditNote(inv.id, cents(2500n), 'Goodwill for the slow responses on 2 November');
     }],
     [utc(2026, 11, 14, 15), () => void e.changePlan('brightwater', id['scale']!)],
-    [utc(2026, 11, 24, 12), () => e.grantPromo('larkfield', 7500n, 2)],
+    [utc(2026, 11, 24, 12), () => e.grantPromo('larkfield', cents(7500n), 2)],
     [utc(2026, 11, 25), () => e.setTestMethod('pell-hart', 'insufficient_funds')],
     [utc(2026, 12, 8, 10), () => {
       // A test run billed by mistake: taking the event back leaves a credit due.

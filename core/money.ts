@@ -3,14 +3,10 @@
  * calls it: amounts are bigint minor units, prices are decimal strings held as
  * a bigint coefficient and a power of ten.
  */
-export const CURRENCIES = {
-  USD: { digits: 2, symbol: '$', name: 'US dollar' },
-  EUR: { digits: 2, symbol: '€', name: 'Euro' },
-  GBP: { digits: 2, symbol: '£', name: 'Pound sterling' },
-  JPY: { digits: 0, symbol: '¥', name: 'Japanese yen' },
-  INR: { digits: 2, symbol: '₹', name: 'Indian rupee' },
-  KWD: { digits: 3, symbol: 'KD ', name: 'Kuwaiti dinar' },
-} as const;
+import { CURRENCIES } from './currencies.ts';
+import { region } from './region.ts';
+
+export { CURRENCIES };
 export type Currency = keyof typeof CURRENCIES;
 
 export type RoundingMode = 'half-even' | 'half-up' | 'up' | 'down';
@@ -106,7 +102,9 @@ export function convert(minor: bigint, from: Currency, to: Currency, rate: strin
   );
 }
 
-const group = (whole: string): string => whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** Lakhs and crores for a visitor in India, thousands elsewhere. */
+const GROUPS = region.code === 'IN' ? /\B(?=(\d{2})*(\d{3})$)/g : /\B(?=(\d{3})+(?!\d))/g;
+const group = (whole: string): string => whole.replace(GROUPS, ',');
 
 export function formatMinor(minor: bigint, currency: Currency, opts: { symbol?: boolean } = {}): string {
   const { digits, symbol } = CURRENCIES[currency];

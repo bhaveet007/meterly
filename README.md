@@ -38,6 +38,12 @@ All companies, people and amounts in it are fictional sample data. The payment p
 
 **The hosted demo runs the backend in your browser. This repository has the server version.** Both use the same `core/`.
 
+## Prices and places
+
+The browser demo starts in the visitor's own country and currency, out of 244 countries and territories. It reads the browser's time zone, then its language, so it needs no permission and sends nothing to a lookup service. The sign-in page has a list to pick another country. Plans, bills, taxes and the ledger use that currency with its real number of decimals (none for yen, three for Kuwaiti dinar). The books balance in all 244.
+
+Amounts are sample prices rounded to a sensible size for each currency, not live exchange rates. The table is in `core/region.ts`.
+
 ## Run it
 
 Needs Node 24 or newer.

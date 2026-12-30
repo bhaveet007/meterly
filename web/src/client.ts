@@ -1,3 +1,4 @@
+import { workerName } from '../../core/region.ts';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FromWorker, ToWorker } from './worker.ts';
 
@@ -75,7 +76,7 @@ type Reply = { status: number; body: string };
 type Send = (method: 'GET' | 'POST', path: string, body: unknown) => Promise<Reply>;
 
 function workerTransport(): Send {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module', name: workerName('meterly') });
   const waiting = new Map<number, { ok: (r: Reply) => void; no: (e: Error) => void }>();
   let next = 1;
   worker.onmessage = (ev: MessageEvent<FromWorker>) => {

@@ -2,6 +2,7 @@
 import { createToken, demoSession, readToken, toJson } from '../../core/api.ts';
 import { BillingError } from '../../core/engine.ts';
 import { TenantHost } from '../../core/host.ts';
+import { nameFor } from '../../core/region.ts';
 import { TENANTS } from '../../core/seed.ts';
 import type { TenantId } from '../../core/seed.ts';
 import { BrowserStorage, MemoryStorage } from './idb.ts';
@@ -18,7 +19,7 @@ const tell = (m: FromWorker): void => scope.postMessage(m);
 // Everything lives in this browser, so these only need to be stable, not secret.
 const SECRET = 'demo-session';
 const secrets = { processor: 'demo-processor', webhook: 'demo-webhook' };
-const channel = new BroadcastChannel('meterly');
+const channel = new BroadcastChannel(nameFor('meterly'));
 channel.onmessage = () => tell({ type: 'change' });
 
 const ready = (async () => {

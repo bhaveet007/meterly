@@ -7,7 +7,9 @@ import '@fontsource-variable/hanken-grotesk';
 import './styles.css';
 import type { Role } from '../../core/api.ts';
 import type { clockView } from '../../core/reports.ts';
-import { TENANTS } from '../../core/seed.ts';
+import { formatMinor, formatPrice } from '../../core/money.ts';
+import { HOME, TENANTS, cents, price } from '../../core/seed.ts';
+import { Where } from './Where.tsx';
 import { fmtDate, fmtTime } from '../../core/time.ts';
 import { SERVER, call, post, readStore, resetDemo, setToken, useApi, useLive, writeStore } from './client.ts';
 import { A, App, Btn, Dialog, Page, Rosette, go, markStep, useAction, useApp, usePath, useSteps } from './ui.tsx';
@@ -72,6 +74,8 @@ const Credits = () => (
 );
 
 // ── Sign in ──
+/** The example invoice, in the visitor's currency. */
+const art = (hundredths: string): string => formatMinor(cents(BigInt(hundredths)), HOME);
 function SignIn({ onHow, flip }: { onHow: () => void; flip: () => void }) {
   const [tenant, setTenant] = useState<string>(TENANTS[0].id);
   const [error, setError] = useState('');
@@ -99,6 +103,7 @@ function SignIn({ onHow, flip }: { onHow: () => void; flip: () => void }) {
         <label className="workspace">Sample company{' '}
           <select value={tenant} onChange={(e) => setTenant(e.target.value)}>{TENANTS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </label>
+        <Where />
         {error && <p className="bad-text" role="alert">{error}</p>}
         <p className="mute">No password and no account. Sample data only.</p>
         <p className="signin-links"><button type="button" className="link" onClick={onHow}>How this demo works</button><button type="button" className="link" onClick={flip}>Switch light or dark</button></p>
@@ -109,10 +114,10 @@ function SignIn({ onHow, flip }: { onHow: () => void; flip: () => void }) {
           <Rosette seed="specimen" />
           <header className="sheet-head"><div><p className="seller">Halden Inference</p><p>Sample invoice</p></div><p className="num">HAL-00000</p></header>
           <table className="ledger lines"><tbody>
-            <tr><td>Platform<small>31 of 31 days</small></td><td className="r num">$49.00</td></tr>
-            <tr><td>API requests<small>682,000 at $0.40 per 1,000 after 100,000</small></td><td className="r num">$232.80</td></tr>
-            <tr><td>Tokens<small>291,400,000 across two tiers</small></td><td className="r num">$554.52</td></tr>
-          </tbody><tfoot><tr><td>Total</td><td className="r num">$836.32</td></tr></tfoot></table>
+            <tr><td>Platform<small>31 of 31 days</small></td><td className="r num">{art('4900')}</td></tr>
+            <tr><td>API requests<small>682,000 at {formatPrice(price('0.40'), HOME)} per 1,000 after 100,000</small></td><td className="r num">{art('23280')}</td></tr>
+            <tr><td>Tokens<small>291,400,000 across two tiers</small></td><td className="r num">{art('55452')}</td></tr>
+          </tbody><tfoot><tr><td>Total</td><td className="r num">{art('83632')}</td></tr></tfoot></table>
         </div>
       </div>
     </main>

@@ -1,5 +1,6 @@
 /** The browser's copy of what PostgreSQL does on the server: versioned, all-or-nothing commits. */
 import { Engine } from '../../core/engine.ts';
+import { nameFor } from '../../core/region.ts';
 import { VersionConflict } from '../../core/host.ts';
 import type { Storage } from '../../core/host.ts';
 import type { Change } from '../../core/store.ts';
@@ -25,7 +26,7 @@ export class BrowserStorage implements Storage {
     this.db = db;
   }
   static async open(): Promise<BrowserStorage> {
-    const r = indexedDB.open('meterly', 1);
+    const r = indexedDB.open(nameFor('meterly'), 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE);
     const db = await request(r);
     db.onversionchange = () => db.close();
